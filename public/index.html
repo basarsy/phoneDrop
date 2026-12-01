@@ -903,7 +903,7 @@ function startCrop(cur) {
   scan.cur = cur;
   busy('');
   foot.hidden = false;
-  $('#scanTitle').textContent = cur.page ? `Adjust page ${scan.pages.indexOf(cur.page) + 1}` : 'Drag the corners to the page edges';
+  $('#scanTitle').textContent = cur.page ? `Adjust page ${scan.pages.indexOf(cur.page) + 1}` : 'Adjust the corners';
   stage.innerHTML = `
     <div class="cropBox" id="cropBox">
       <img src="${cur.url}" alt="">
@@ -1010,6 +1010,7 @@ function cancelCrop() {
 
 async function keepCrop() {
   const cur = scan.cur;
+  if (!cur || !$('#scanBusy').hidden) return; // double tap
   busy('Straightening…');
   await nextPaint();
   try {
@@ -1064,11 +1065,13 @@ function showPages() {
   foot.innerHTML = `
     <div class="tabs" id="scanFilters">${FILTERS.map(([k, label]) =>
       `<button type="button" data-filter="${k}" class="${k === scan.filter ? 'on' : ''}">${label}</button>`).join('')}</div>
-    <div class="row">
-      <input type="text" id="scanName" placeholder="${esc(defaultScanName())}" enterkeyhint="send">
-      <select id="scanFmt"><option value="pdf">PDF</option><option value="jpg">JPG</option></select>
-      <button type="button" class="ghost" data-gal title="Add pages from the gallery">Gallery</button>
-      <button type="button" class="primary" id="scanSend">Send to PC</button>
+    <div class="row" style="flex-wrap:nowrap">
+      <input type="text" id="scanName" placeholder="${esc(defaultScanName())}" aria-label="File name">
+      <select id="scanFmt" aria-label="Format"><option value="pdf">PDF</option><option value="jpg">JPG</option></select>
+    </div>
+    <div class="row" style="flex-wrap:nowrap">
+      <button type="button" data-gal title="Add pages from the gallery">+ Gallery</button>
+      <button type="button" class="primary" id="scanSend" style="flex:1">Send to PC</button>
     </div>`;
   if (prevName) $('#scanName').value = prevName;
   if (prevFmt) $('#scanFmt').value = prevFmt;
