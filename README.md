@@ -25,6 +25,9 @@ PhoneDrop opens in its own window with a QR code. Scan it with your phone camera
 - Files are saved to `%USERPROFILE%\Downloads\PhoneDrop` by default. Change it with **Change folder…** in the app.
 - Clicking **Open** on a received file opens it in its default app.
 - Works both ways: anything sent from the PC appears in the phone's feed too.
+- **Scan documents**: tap **Scan document** on the phone and photograph each page. PhoneDrop finds the page edges
+  (drag the corners to adjust), straightens the page and cleans it up (Enhanced, Gray or B&W, with shadows
+  removed). The pages arrive on the PC as one PDF, or as JPGs. All processing happens on the phone.
 - **Updates itself** (version 1.2.0 and later): PhoneDrop checks GitHub Releases at startup and every few hours,
   downloads new versions in the background and offers **Restart to update** in a notification and the tray menu.
   If you skip it, the update installs the next time you quit. Use **Check for updates** in the tray menu to check

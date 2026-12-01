@@ -136,6 +136,63 @@
   .viewer img { max-width: 100%; max-height: 100%; border-radius: 8px; }
   [hidden] { display: none !important; }
 
+  /* ---------- Document scanner (full-screen, always dark like a camera UI) ---------- */
+  body.scanning { overflow: hidden; }
+  .scan {
+    position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; color-scheme: dark;
+    --bg: #0b0d11; --card: #171a20; --text: #e9ebef; --muted: #9aa1ad; --line: #2a2f38; --hover: rgba(255,255,255,.08);
+    --accent: #4f8cff; --accent-ink: #0b1020; --danger: #f87171;
+    background: var(--bg); color: var(--text);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  html.app .scan { top: env(titlebar-area-height, 40px); } /* keep clear of the draggable title bar */
+  .scanBar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex: none; }
+  .scanBar strong { font-size: 15px; font-weight: 600; }
+  .scanStage { flex: 1; min-height: 0; overflow: auto; position: relative; display: grid; place-items: center; padding: 16px; }
+  .scanFoot { flex: none; padding: 10px 12px 14px; display: grid; gap: 10px; border-top: 1px solid var(--line); }
+  .scanFoot .tabs { margin: 0 auto; }
+  .scan input[type=text], .scan select {
+    min-height: 36px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font: inherit; min-width: 0;
+  }
+  .scan input[type=text] { flex: 1 1 140px; }
+  .scanEmpty { text-align: center; max-width: 320px; display: grid; gap: 10px; }
+  .scanEmpty p { color: var(--muted); margin: 0 0 6px; }
+  .scanEmpty button { min-height: 46px; font-size: 15px; }
+
+  .cropBox { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cropBox img { width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
+  .cropBox svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .cropBox .shade { fill: rgba(0,0,0,.55); fill-rule: evenodd; }
+  .cropBox .edge { fill: none; stroke: var(--accent); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .handle { position: absolute; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%; touch-action: none; cursor: grab; }
+  .handle::after {
+    content: ''; position: absolute; inset: 14px; border-radius: 50%;
+    border: 2.5px solid var(--accent); background: rgba(79,140,255,.3);
+  }
+  .handle.drag::after { background: rgba(79,140,255,.6); }
+  .loupe {
+    position: absolute; top: 12px; width: 120px; height: 120px; border-radius: 50%; z-index: 2; pointer-events: none;
+    border: 2px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); background-color: #000; background-repeat: no-repeat;
+  }
+  .loupe::before, .loupe::after { content: ''; position: absolute; background: var(--accent); }
+  .loupe::before { left: 50%; top: 35%; bottom: 35%; width: 2px; margin-left: -1px; }
+  .loupe::after { top: 50%; left: 35%; right: 35%; height: 2px; margin-top: -1px; }
+
+  .pages { width: 100%; align-self: start; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .pg { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .pgImg { padding: 0; border: 0; border-radius: 7px; background: #2a2f38; aspect-ratio: 3 / 4; overflow: hidden; display: grid; place-items: center; }
+  .pgImg:hover { border: 0; }
+  .pgImg img { max-width: 100%; max-height: 100%; display: block; }
+  .pgNum { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.7); color: #fff; font-size: 11.5px; padding: 1px 8px; border-radius: 99px; pointer-events: none; }
+  .pgAct { display: flex; justify-content: space-between; }
+  .pgAct button { min-width: 36px; font-size: 16px; padding: 2px 8px; }
+  .pgAdd { aspect-ratio: 3 / 4; border: 1.5px dashed var(--line); background: transparent; flex-direction: column; color: var(--muted); height: auto; }
+  .pgAdd b { font-size: 28px; font-weight: 400; line-height: 1; }
+  .scanBusy { position: absolute; inset: 0; z-index: 5; background: rgba(0,0,0,.6); display: grid; place-items: center; align-content: center; gap: 12px; color: #fff; }
+  .spin { width: 30px; height: 30px; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
   /* ---------- Desktop app (Electron): the header is the title bar and the page fits the window ---------- */
   html.app, html.app body { height: 100%; overflow: hidden; }
   html.app .wrap { max-width: none; height: 100%; padding: 0; display: flex; flex-direction: column; }
@@ -210,10 +267,13 @@
           <div class="pick">
             <button type="button" class="primary" id="pickMedia">Photos &amp; videos</button>
             <button type="button" id="pickFiles">Files</button>
+            <button type="button" id="pickScan">Scan document</button>
           </div>
         </div>
         <input type="file" id="mediaInput" accept="image/*,video/*" multiple hidden>
         <input type="file" id="fileInput" multiple hidden>
+        <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
+        <input type="file" id="galInput" accept="image/*" multiple hidden>
         <div class="queue" id="queue"></div>
       </section>
 
@@ -236,6 +296,19 @@
 
 <div class="toast" id="toast"></div>
 <div class="viewer" id="viewer"><img alt=""></div>
+
+<div class="scan" id="scan" hidden>
+  <div class="scanBar">
+    <button class="small ghost" id="scanClose" type="button">Cancel</button>
+    <span class="spacer"></span>
+    <strong id="scanTitle">Scan document</strong>
+    <span class="spacer"></span>
+    <span style="width:64px"></span>
+  </div>
+  <div class="scanStage" id="scanStage"></div>
+  <div class="scanFoot" id="scanFoot"></div>
+  <div class="scanBusy" id="scanBusy" hidden><div class="spin"></div><span id="scanBusyText"></span></div>
+</div>
 
 <script src="/vendor/qrcode.js"></script>
 <script>
@@ -461,6 +534,610 @@ document.addEventListener('paste', e => {
   const files = [...(e.clipboardData?.files || [])];
   if (files.length && document.activeElement !== $('#msg')) { e.preventDefault(); enqueue(files); }
 });
+
+// ---------- document scanner ----------
+// The phone opens this page over plain http on the LAN, which isn't a "secure context", so there's no live camera
+// (getUserMedia). Instead each page is a photo from the phone's own camera app (<input capture>), then cropped,
+// straightened and cleaned up here in the browser, and sent as one PDF (or JPGs) through the normal upload.
+
+const SRC_MAX = 3000;   // downscale photos on load: iOS draws blank canvases above ~16.7M pixels
+const PAGE_MAX = 2400;  // long side of a straightened page (about 200 dpi on A4)
+const FILTERS = [['original', 'Original'], ['enhance', 'Enhanced'], ['gray', 'Gray'], ['bw', 'B&W']];
+const scan = { open: false, closing: false, pages: [], queue: [], cur: null, filter: 'enhance', gen: 0 };
+
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const freeCanvas = c => { if (c) { c.width = 0; c.height = 0; } };
+const encode = (c, q = 0.92) => new Promise((resolve, reject) =>
+  c.toBlob(b => b ? resolve(b) : reject(new Error('Could not encode the image')), 'image/jpeg', q));
+const nextPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+
+// Decode an image (applying its EXIF rotation, which <img> does by default) into a canvas no larger than maxSide.
+async function blobToCanvas(blob, maxSide = Infinity) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = mkCanvas(Math.max(1, Math.round(img.naturalWidth * k)), Math.max(1, Math.round(img.naturalHeight * k)));
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// Shrink by repeated halving (a single big drawImage step aliases on some browsers), ending at most `target` px.
+function shrink(src, target) {
+  let c = src;
+  while (Math.max(c.width, c.height) > target) {
+    const k = Math.max(0.5, target / Math.max(c.width, c.height));
+    const n = mkCanvas(Math.max(1, Math.round(c.width * k)), Math.max(1, Math.round(c.height * k)));
+    const g = n.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, n.width, n.height);
+    if (c !== src) freeCanvas(c);
+    c = n;
+  }
+  return c === src ? (() => { const n = mkCanvas(c.width, c.height); n.getContext('2d').drawImage(c, 0, 0); return n; })() : c;
+}
+
+const quadArea = q => Math.abs(q.reduce((s, p, i) => { const n = q[(i + 1) % q.length]; return s + p.x * n.y - n.x * p.y; }, 0)) / 2;
+const insetQuad = (w, h, m = 0.06) => [
+  { x: w * m, y: h * m }, { x: w * (1 - m), y: h * m }, { x: w * (1 - m), y: h * (1 - m) }, { x: w * m, y: h * (1 - m) }];
+
+// Put four corners in top-left, top-right, bottom-right, bottom-left order (handles can be dragged past each other).
+function orderQuad(q) {
+  const cx = q.reduce((s, p) => s + p.x, 0) / 4, cy = q.reduce((s, p) => s + p.y, 0) / 4;
+  const s = [...q].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+  let first = 0;
+  s.forEach((p, i) => { if (p.x + p.y < s[first].x + s[first].y) first = i; });
+  return [...s.slice(first), ...s.slice(0, first)];
+}
+
+// Find the page: the biggest bright region (Otsu threshold) in a small copy of the photo, then the 4-point
+// polygon with the largest area on its convex hull. Returns null when nothing page-like is found.
+function detectQuad(src) {
+  const sm = shrink(src, 220), w = sm.width, h = sm.height, N = w * h;
+  const d = sm.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  freeCanvas(sm);
+  const gray = new Uint8Array(N), hist = new Uint32Array(256);
+  for (let i = 0; i < N; i++) { const v = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8; gray[i] = v; hist[v]++; }
+  let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sumB = 0, wB = 0, best = -1, thr = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t]; if (!wB) continue;
+    const wF = N - wB; if (!wF) break;
+    sumB += t * hist[t];
+    const diff = sumB / wB - (sum - sumB) / wF, between = wB * wF * diff * diff;
+    if (between > best) { best = between; thr = t; }
+  }
+  // Connected bright regions; prefer big ones that cover the middle of the frame.
+  const lab = new Int32Array(N), stack = new Int32Array(N);
+  let bestId = 0, bestScore = 0, bestArea = 0, id = 0;
+  const center = Math.floor(h / 2) * w + Math.floor(w / 2);
+  for (let p0 = 0; p0 < N; p0++) {
+    if (lab[p0] || gray[p0] <= thr) continue;
+    id++; let sp = 0, area = 0; stack[sp++] = p0; lab[p0] = id;
+    while (sp) {
+      const p = stack[--sp], x = p % w; area++;
+      if (x > 0 && !lab[p - 1] && gray[p - 1] > thr) { lab[p - 1] = id; stack[sp++] = p - 1; }
+      if (x < w - 1 && !lab[p + 1] && gray[p + 1] > thr) { lab[p + 1] = id; stack[sp++] = p + 1; }
+      if (p >= w && !lab[p - w] && gray[p - w] > thr) { lab[p - w] = id; stack[sp++] = p - w; }
+      if (p < N - w && !lab[p + w] && gray[p + w] > thr) { lab[p + w] = id; stack[sp++] = p + w; }
+    }
+    const score = area * (lab[center] === id ? 2 : 1);
+    if (score > bestScore) { bestScore = score; bestId = id; bestArea = area; }
+  }
+  if (!bestId || bestArea < N * 0.1) return null;
+  // The leftmost and rightmost pixel of each row are enough to build the region's convex hull.
+  const pts = [];
+  for (let y = 0; y < h; y++) {
+    let a = -1, b = -1;
+    for (let x = 0; x < w; x++) if (lab[y * w + x] === bestId) { if (a < 0) a = x; b = x; }
+    if (a >= 0) { pts.push({ x: a, y }); if (b !== a) pts.push({ x: b + 1, y }); }
+  }
+  pts.sort((p, q) => p.x - q.x || p.y - q.y);
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const half = list => { const out = []; for (const p of list) { while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop(); out.push(p); } out.pop(); return out; };
+  const hull = [...half(pts), ...half([...pts].reverse())];
+  if (hull.length < 4) return null;
+  // Start from the extreme corners, then move each corner along the hull while the area grows.
+  const pick = f => hull.reduce((bi, p, i) => f(p) > f(hull[bi]) ? i : bi, 0);
+  const idx = [pick(p => -p.x - p.y), pick(p => p.x - p.y), pick(p => p.x + p.y), pick(p => p.y - p.x)];
+  for (let iter = 0; iter < 4; iter++) {
+    for (let j = 0; j < 4; j++) {
+      let bestI = idx[j], bestA = quadArea(orderQuad(idx.map(i => hull[i])));
+      for (let i = 0; i < hull.length; i++) {
+        const t = idx.slice(); t[j] = i;
+        const a = quadArea(orderQuad(t.map(k => hull[k])));
+        if (a > bestA) { bestA = a; bestI = i; }
+      }
+      idx[j] = bestI;
+    }
+  }
+  const quad = orderQuad(idx.map(i => hull[i]));
+  if (new Set(idx).size < 4 || quadArea(quad) < N * 0.1) return null;
+  const kx = src.width / w, ky = src.height / h;
+  return quad.map(p => ({ x: Math.min(src.width, p.x * kx), y: Math.min(src.height, (p.y + 0.5) * ky) }));
+}
+
+// Solve for the 3x3 homography (h33 = 1) that maps the 4 points `from` onto `to`.
+function homography(from, to) {
+  const A = [];
+  for (let i = 0; i < 4; i++) {
+    const { x, y } = from[i], { x: u, y: v } = to[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  }
+  for (let c = 0; c < 8; c++) {
+    let piv = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    [A[c], A[piv]] = [A[piv], A[c]];
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k];
+    }
+  }
+  return A.map((row, i) => row[8] / row[i]);
+}
+
+// Straighten the quad into a flat rectangle (inverse mapping with bilinear sampling).
+function warp(src, quad) {
+  const [tl, tr, br, bl] = quad, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  let w = Math.max(dist(tl, tr), dist(bl, br)), h = Math.max(dist(tl, bl), dist(tr, br));
+  const k = Math.min(1, PAGE_MAX / Math.max(w, h));
+  w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+  const H = homography([{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], quad);
+  const sw = src.width, sh = src.height;
+  const sd = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
+  const out = mkCanvas(w, h), og = out.getContext('2d'), img = og.createImageData(w, h), od = img.data;
+  for (let y = 0; y < h; y++) {
+    const Y = y + 0.5;
+    for (let x = 0; x < w; x++) {
+      const X = x + 0.5, den = H[6] * X + H[7] * Y + 1;
+      let u = (H[0] * X + H[1] * Y + H[2]) / den - 0.5, v = (H[3] * X + H[4] * Y + H[5]) / den - 0.5;
+      u = u < 0 ? 0 : u > sw - 1 ? sw - 1 : u; v = v < 0 ? 0 : v > sh - 1 ? sh - 1 : v;
+      const x0 = u | 0, y0 = v | 0, x1 = x0 < sw - 1 ? x0 + 1 : x0, y1 = y0 < sh - 1 ? y0 + 1 : y0;
+      const fx = u - x0, fy = v - y0;
+      const a = (y0 * sw + x0) * 4, b = (y0 * sw + x1) * 4, c = (y1 * sw + x0) * 4, e = (y1 * sw + x1) * 4;
+      const o = (y * w + x) * 4;
+      for (let ch = 0; ch < 3; ch++) {
+        const top = sd[a + ch] + (sd[b + ch] - sd[a + ch]) * fx, bot = sd[c + ch] + (sd[e + ch] - sd[c + ch]) * fx;
+        od[o + ch] = top + (bot - top) * fy;
+      }
+      od[o + 3] = 255;
+    }
+  }
+  og.putImageData(img, 0, 0);
+  return out;
+}
+
+function rotated(c, quarter) {
+  quarter = ((quarter % 4) + 4) % 4;
+  if (!quarter) return c;
+  const r = quarter % 2 ? mkCanvas(c.height, c.width) : mkCanvas(c.width, c.height), g = r.getContext('2d');
+  g.translate(r.width / 2, r.height / 2); g.rotate(quarter * Math.PI / 2); g.drawImage(c, -c.width / 2, -c.height / 2);
+  freeCanvas(c);
+  return r;
+}
+
+// Clean-up filters. Dividing by an estimate of the bare paper (a blurred "max" of the page) evens out shadows
+// and uneven light, which turns grey-ish paper white while keeping the ink.
+function applyFilter(c, mode) {
+  if (mode === 'original') return;
+  const w = c.width, h = c.height;
+  const small = shrink(c, 48), sw = small.width, sh = small.height, sg = small.getContext('2d', { willReadFrequently: true });
+  let px = sg.getImageData(0, 0, sw, sh);
+  for (let pass = 0; pass < 2; pass++) { // dilate: each pixel takes the brightest neighbour, wiping out the text
+    const s = px.data, t = new Uint8ClampedArray(s);
+    for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+      const o = (y * sw + x) * 4;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue;
+        const q = (yy * sw + xx) * 4;
+        for (let ch = 0; ch < 3; ch++) if (s[q + ch] > t[o + ch]) t[o + ch] = s[q + ch];
+      }
+    }
+    px = new ImageData(t, sw, sh);
+  }
+  sg.putImageData(px, 0, 0);
+  const bgc = mkCanvas(w, h), bg = bgc.getContext('2d', { willReadFrequently: true });
+  bg.imageSmoothingQuality = 'high'; bg.drawImage(small, 0, 0, w, h);
+  const b = bg.getImageData(0, 0, w, h).data;
+  freeCanvas(small); freeCanvas(bgc);
+  const g = c.getContext('2d', { willReadFrequently: true }), img = g.getImageData(0, 0, w, h), d = img.data;
+  const lvl = (v, lo, hi) => (v <= lo ? 0 : v >= hi ? 255 : (v - lo) / (hi - lo) * 255);
+  for (let i = 0; i < d.length; i += 4) {
+    if (mode === 'enhance') {
+      for (let ch = 0; ch < 3; ch++) d[i + ch] = lvl(d[i + ch] / (b[i + ch] || 1), 0.12, 0.88);
+    } else {
+      const L = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) / ((b[i] * 77 + b[i + 1] * 150 + b[i + 2] * 29) || 1);
+      const v = mode === 'bw' ? lvl(L, 0.62, 0.78) : lvl(L, 0.12, 0.9);
+      d[i] = d[i + 1] = d[i + 2] = v;
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+
+async function renderPage(page, maxSide) {
+  const c = rotated(await blobToCanvas(page.warped, maxSide), page.rot);
+  applyFilter(c, scan.filter);
+  return c;
+}
+
+async function renderThumbs(pages = scan.pages) {
+  // A full re-render (filter change) supersedes any earlier one; closing the scanner stops them all.
+  const full = pages === scan.pages, gen = full ? ++scan.gen : scan.gen;
+  for (const p of pages) {
+    const c = await renderPage(p, 480);
+    const blob = await encode(c, 0.8); freeCanvas(c);
+    if (gen !== scan.gen || !scan.open) return;
+    if (p.thumb) URL.revokeObjectURL(p.thumb);
+    p.thumb = URL.createObjectURL(blob);
+    const btn = document.querySelector(`.pgImg[data-edit="${scan.pages.indexOf(p)}"]`);
+    if (btn) btn.innerHTML = `<img src="${p.thumb}" alt="">`;
+  }
+}
+
+// ----- minimal PDF writer: one JPEG per page, A4 width, page height follows the image -----
+function jpegInfo(b) {
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xFF) return null;
+    const m = b[i + 1];
+    if (m === 0xFF) { i++; continue; }
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC)
+      return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8], n: b[i + 9] };
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+  }
+  return null;
+}
+
+function makePdf(images) {
+  const enc = new TextEncoder(), parts = [], offsets = [];
+  let pos = 0;
+  const put = x => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); pos += u.byteLength; };
+  const obj = (n, ...body) => { offsets[n] = pos; put(`${n} 0 obj\n`); body.forEach(put); put('\nendobj\n'); };
+  put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10])); // %âãÏÓ marks the file as binary
+  const pageIds = images.map((_, i) => 3 + i * 3);
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Kids [${pageIds.map(n => `${n} 0 R`).join(' ')}] /Count ${images.length} >>`);
+  images.forEach((im, i) => {
+    const n = pageIds[i], W = 595.28, H = W * im.h / im.w, f = v => v.toFixed(2);
+    const cs = im.n === 1 ? '/DeviceGray' : im.n === 4 ? '/DeviceCMYK' : '/DeviceRGB';
+    const content = enc.encode(`q ${f(W)} 0 0 ${f(H)} 0 0 cm /Im0 Do Q`);
+    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f(W)} ${f(H)}] /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
+    obj(n + 1, `<< /Length ${content.byteLength} >>\nstream\n`, content, '\nendstream');
+    obj(n + 2, `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace ${cs} /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.byteLength} >>\nstream\n`,
+      im.bytes, '\nendstream');
+  });
+  const count = 3 + images.length * 3, xref = pos;
+  put(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for (let n = 1; n < count; n++) put(`${String(offsets[n]).padStart(10, '0')} 00000 n \n`);
+  put(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+// ----- scanner UI -----
+const stage = $('#scanStage'), foot = $('#scanFoot');
+function busy(text) { $('#scanBusy').hidden = !text; $('#scanBusyText').textContent = text || ''; }
+function defaultScanName() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `Scan ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}`;
+}
+
+function openScan(withCamera) {
+  if (!scan.open) {
+    scan.open = true;
+    $('#scan').hidden = false;
+    document.body.classList.add('scanning');
+    history.pushState({ pdScan: 1 }, '');
+  }
+  showPages();
+  if (withCamera) $('#camInput').click();
+}
+
+function resetScan() {
+  if (scan.cur) { freeCanvas(scan.cur.canvas); URL.revokeObjectURL(scan.cur.url); }
+  for (const p of scan.pages) if (p.thumb) URL.revokeObjectURL(p.thumb);
+  Object.assign(scan, { open: false, closing: false, pages: [], queue: [], cur: null, gen: scan.gen + 1 });
+  stage.innerHTML = foot.innerHTML = '';
+  busy('');
+  $('#scan').hidden = true;
+  document.body.classList.remove('scanning');
+}
+
+// Leave the scanner through history so the phone's back button works like Cancel.
+function closeScan(force) {
+  if (!force && (scan.pages.length || scan.cur) && !confirm('Discard this scan?')) return;
+  scan.closing = true;
+  history.back();
+}
+window.addEventListener('popstate', () => {
+  if (!scan.open) return;
+  if (!scan.closing) {
+    if (scan.cur || (scan.pages.length && !confirm('Discard this scan?'))) {
+      history.pushState({ pdScan: 1 }, '');
+      if (scan.cur) cancelCrop();
+      return;
+    }
+  }
+  resetScan();
+});
+window.addEventListener('beforeunload', e => { if (!info.isHost && scan.open && scan.pages.length) { e.preventDefault(); e.returnValue = ''; } });
+
+async function addPhotos(files) {
+  scan.queue.push(...files);
+  if (!scan.cur) await nextPhoto();
+}
+
+async function nextPhoto() {
+  const f = scan.queue.shift();
+  if (!f) { showPages(); return; }
+  busy('Finding the page…');
+  await nextPaint();
+  try {
+    const canvas = await blobToCanvas(f, SRC_MAX);
+    const srcBlob = await encode(canvas, 0.92);
+    const auto = detectQuad(canvas);
+    startCrop({ page: null, canvas, srcBlob, auto, quad: auto || insetQuad(canvas.width, canvas.height) });
+  } catch (err) {
+    console.error(err);
+    toast("Couldn't read that photo");
+    busy('');
+    nextPhoto();
+  }
+}
+
+async function editPage(page) {
+  busy('Loading…');
+  try {
+    const canvas = await blobToCanvas(page.srcBlob);
+    startCrop({ page, canvas, srcBlob: page.srcBlob, auto: page.auto, quad: page.quad.map(p => ({ ...p })) });
+  } catch (err) { console.error(err); toast("Couldn't open that page"); busy(''); }
+}
+
+function startCrop(cur) {
+  cur.url = URL.createObjectURL(cur.srcBlob);
+  cur.w = cur.canvas.width; cur.h = cur.canvas.height;
+  scan.cur = cur;
+  busy('');
+  foot.hidden = false;
+  $('#scanTitle').textContent = cur.page ? `Adjust page ${scan.pages.indexOf(cur.page) + 1}` : 'Adjust the corners';
+  stage.innerHTML = `
+    <div class="cropBox" id="cropBox">
+      <img src="${cur.url}" alt="">
+      <svg viewBox="0 0 ${cur.w} ${cur.h}" preserveAspectRatio="none"><path class="shade"/><polygon class="edge"/></svg>
+      ${[0, 1, 2, 3].map(i => `<div class="handle" data-i="${i}"></div>`).join('')}
+    </div>
+    <div class="loupe" id="loupe" hidden></div>`;
+  foot.innerHTML = `
+    <div class="row">
+      <button type="button" class="ghost" id="cropCancel">${cur.page ? 'Cancel' : 'Discard'}</button>
+      <span class="spacer"></span>
+      <button type="button" id="cropToggle"></button>
+      <button type="button" class="primary" id="cropKeep">${cur.page ? 'Save' : 'Keep scan'}</button>
+    </div>`;
+  $('#cropCancel').onclick = cancelCrop;
+  $('#cropKeep').onclick = keepCrop;
+  $('#cropToggle').onclick = () => {
+    const full = isFull(cur.quad);
+    cur.quad = full ? (cur.auto || insetQuad(cur.w, cur.h)) : [{ x: 0, y: 0 }, { x: cur.w, y: 0 }, { x: cur.w, y: cur.h }, { x: 0, y: cur.h }];
+    drawCrop();
+  };
+  layoutCrop();
+  wireHandles();
+}
+
+const isFull = q => q[0].x === 0 && q[0].y === 0 && q[2].x === scan.cur.w && q[2].y === scan.cur.h && q[1].y === 0 && q[3].x === 0;
+
+function layoutCrop() {
+  const cur = scan.cur, box = $('#cropBox');
+  if (!cur || !box) return;
+  const aw = stage.clientWidth - 48, ah = stage.clientHeight - 48, k = Math.min(aw / cur.w, ah / cur.h);
+  box.style.width = Math.max(40, cur.w * k) + 'px';
+  box.style.height = Math.max(40, cur.h * k) + 'px';
+  drawCrop();
+}
+window.addEventListener('resize', layoutCrop);
+
+function drawCrop() {
+  const cur = scan.cur, box = $('#cropBox');
+  if (!cur || !box) return;
+  const q = cur.quad, pts = q.map(p => `${p.x},${p.y}`).join(' ');
+  box.querySelector('.edge').setAttribute('points', pts);
+  box.querySelector('.shade').setAttribute('d', `M0 0H${cur.w}V${cur.h}H0Z M${q.map(p => `${p.x} ${p.y}`).join(' L')}Z`);
+  box.querySelectorAll('.handle').forEach((el, i) => {
+    el.style.left = (q[i].x / cur.w * 100) + '%';
+    el.style.top = (q[i].y / cur.h * 100) + '%';
+  });
+  $('#cropToggle').textContent = isFull(q) ? (cur.auto ? 'Auto-detect' : 'Reset') : 'Full photo';
+}
+
+function wireHandles() {
+  const box = $('#cropBox'), loupe = $('#loupe'), Z = 2.5, L = 60;
+  box.querySelectorAll('.handle').forEach(el => {
+    let off = null;
+    const toImage = e => {
+      const r = box.getBoundingClientRect(), cur = scan.cur;
+      return { x: (e.clientX - r.left) / r.width * cur.w, y: (e.clientY - r.top) / r.height * cur.h, r };
+    };
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('drag');
+      const p = toImage(e), q = scan.cur.quad[+el.dataset.i];
+      off = { x: q.x - p.x, y: q.y - p.y };
+      move(e);
+    });
+    const move = e => {
+      if (!off) return;
+      const cur = scan.cur, p = toImage(e), q = cur.quad[+el.dataset.i];
+      q.x = Math.min(cur.w, Math.max(0, p.x + off.x));
+      q.y = Math.min(cur.h, Math.max(0, p.y + off.y));
+      drawCrop();
+      // Magnifier in the opposite top corner so the finger doesn't cover it.
+      const sr = stage.getBoundingClientRect(), dx = q.x / cur.w * p.r.width, dy = q.y / cur.h * p.r.height;
+      loupe.hidden = false;
+      loupe.style.backgroundImage = `url("${cur.url}")`;
+      loupe.style.backgroundSize = `${p.r.width * Z}px ${p.r.height * Z}px`;
+      loupe.style.backgroundPosition = `${L - dx * Z}px ${L - dy * Z}px`;
+      const leftSide = p.r.left + dx - sr.left > sr.width / 2;
+      loupe.style.left = leftSide ? '12px' : '';
+      loupe.style.right = leftSide ? '' : '12px';
+      loupe.style.top = (stage.scrollTop + 12) + 'px';
+    };
+    const end = () => { off = null; el.classList.remove('drag'); loupe.hidden = true; };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  });
+}
+
+function finishCrop() {
+  const cur = scan.cur;
+  if (!cur) return;
+  freeCanvas(cur.canvas);
+  URL.revokeObjectURL(cur.url);
+  scan.cur = null;
+}
+
+function cancelCrop() {
+  const editing = scan.cur?.page;
+  finishCrop();
+  if (editing) showPages(); else nextPhoto();
+}
+
+async function keepCrop() {
+  const cur = scan.cur;
+  if (!cur || !$('#scanBusy').hidden) return; // double tap
+  busy('Straightening…');
+  await nextPaint();
+  try {
+    const quad = orderQuad(cur.quad);
+    const out = warp(cur.canvas, quad);
+    const warped = await encode(out, 0.92);
+    freeCanvas(out);
+    let page = cur.page;
+    if (page) Object.assign(page, { quad, warped });
+    else { page = { srcBlob: cur.srcBlob, auto: cur.auto, quad, warped, rot: 0, thumb: null }; scan.pages.push(page); }
+    finishCrop();
+    busy('Cleaning up…');
+    await renderThumbs([page]);
+  } catch (err) {
+    console.error(err);
+    toast('Something went wrong: ' + err.message);
+    finishCrop();
+  }
+  busy('');
+  nextPhoto();
+}
+
+function showPages() {
+  if (!scan.open) return;
+  const n = scan.pages.length;
+  $('#scanTitle').textContent = n ? `${n} page${n > 1 ? 's' : ''}` : 'Scan document';
+  if (!n) {
+    stage.innerHTML = `
+      <div class="scanEmpty">
+        <p>Take a photo of each page. You can adjust the corners, then send everything to your PC as one PDF.</p>
+        <button type="button" class="primary" data-cam>Take photo</button>
+        <button type="button" data-gal>Choose from gallery</button>
+      </div>`;
+    foot.innerHTML = '';
+    foot.hidden = true;
+    return;
+  }
+  foot.hidden = false;
+  stage.innerHTML = `<div class="pages">${scan.pages.map((p, i) => `
+    <div class="pg">
+      <button type="button" class="pgImg" data-edit="${i}" title="Adjust corners">${p.thumb ? `<img src="${p.thumb}" alt="">` : '<div class="spin"></div>'}</button>
+      <span class="pgNum">${i + 1}</span>
+      <div class="pgAct">
+        <button type="button" class="small ghost" data-left="${i}" title="Move earlier" ${i ? '' : 'disabled'}>‹</button>
+        <button type="button" class="small ghost" data-rot="${i}" title="Rotate">↻</button>
+        <button type="button" class="small ghost danger" data-del="${i}" title="Delete">✕</button>
+      </div>
+    </div>`).join('')}
+    <button type="button" class="pgAdd" data-cam><b>+</b>Add page</button>
+  </div>`;
+  const prevName = $('#scanName')?.value, prevFmt = $('#scanFmt')?.value;
+  foot.innerHTML = `
+    <div class="tabs" id="scanFilters">${FILTERS.map(([k, label]) =>
+      `<button type="button" data-filter="${k}" class="${k === scan.filter ? 'on' : ''}">${label}</button>`).join('')}</div>
+    <div class="row" style="flex-wrap:nowrap">
+      <input type="text" id="scanName" placeholder="${esc(defaultScanName())}" aria-label="File name">
+      <select id="scanFmt" aria-label="Format"><option value="pdf">PDF</option><option value="jpg">JPG</option></select>
+    </div>
+    <div class="row" style="flex-wrap:nowrap">
+      <button type="button" data-gal title="Add pages from the gallery">+ Gallery</button>
+      <button type="button" class="primary" id="scanSend" style="flex:1">Send to PC</button>
+    </div>`;
+  if (prevName) $('#scanName').value = prevName;
+  if (prevFmt) $('#scanFmt').value = prevFmt;
+  $('#scanSend').onclick = sendScan;
+}
+
+$('#scan').addEventListener('click', async e => {
+  const t = e.target.closest('[data-cam],[data-gal],[data-edit],[data-left],[data-rot],[data-del],[data-filter]');
+  if (!t || scan.cur || !$('#scanBusy').hidden) return;
+  const d = t.dataset, page = i => scan.pages[+i];
+  if ('cam' in d) return $('#camInput').click();
+  if ('gal' in d) return $('#galInput').click();
+  if (d.edit) return editPage(page(d.edit));
+  if (d.left) { const i = +d.left; [scan.pages[i - 1], scan.pages[i]] = [scan.pages[i], scan.pages[i - 1]]; return showPages(); }
+  if (d.del) {
+    const [p] = scan.pages.splice(+d.del, 1);
+    if (p.thumb) URL.revokeObjectURL(p.thumb);
+    return showPages();
+  }
+  if (d.rot) { const p = page(d.rot); p.rot = (p.rot + 1) % 4; return renderThumbs([p]); }
+  if (d.filter) {
+    scan.filter = d.filter;
+    [...$('#scanFilters').children].forEach(b => b.classList.toggle('on', b === t));
+    return renderThumbs();
+  }
+});
+$('#scanClose').onclick = () => closeScan(false);
+for (const inp of [$('#camInput'), $('#galInput')]) {
+  inp.onchange = () => { const files = [...inp.files]; inp.value = ''; if (files.length) addPhotos(files); };
+}
+$('#pickScan').onclick = e => { e.stopPropagation(); openScan(true); };
+
+async function sendScan() {
+  if (!scan.pages.length) return;
+  const base = ($('#scanName').value.trim() || defaultScanName()).replace(/\.(pdf|jpe?g)$/i, '');
+  const asPdf = $('#scanFmt').value === 'pdf', files = [], images = [];
+  try {
+    for (let i = 0; i < scan.pages.length; i++) {
+      busy(`Preparing page ${i + 1} of ${scan.pages.length}…`);
+      await nextPaint();
+      const c = await renderPage(scan.pages[i], PAGE_MAX);
+      const blob = await encode(c, 0.85);
+      freeCanvas(c);
+      if (asPdf) {
+        const bytes = new Uint8Array(await blob.arrayBuffer()), meta = jpegInfo(bytes);
+        if (!meta) throw new Error('Unexpected image format');
+        images.push({ bytes, ...meta });
+      } else {
+        const suffix = scan.pages.length > 1 ? ` p${i + 1}` : '';
+        files.push(new File([blob], `${base}${suffix}.jpg`, { type: 'image/jpeg' }));
+      }
+    }
+    if (asPdf) files.push(new File([makePdf(images)], `${base}.pdf`, { type: 'application/pdf' }));
+  } catch (err) {
+    console.error(err);
+    busy('');
+    toast('Could not make the file: ' + err.message);
+    return;
+  }
+  busy('');
+  scan.pages.forEach(p => p.thumb && URL.revokeObjectURL(p.thumb));
+  scan.pages = [];
+  closeScan(true);
+  enqueue(files);
+  toast(asPdf ? 'Sending PDF…' : 'Sending pages…');
+}
 
 $('#openFolder').onclick = () => api('/api/open-folder', { method: 'POST' });
 $('#chooseFolder').onclick = () => api('/api/choose-folder', { method: 'POST' });
