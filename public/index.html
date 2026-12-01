@@ -6,90 +6,128 @@
 <meta name="theme-color" content="#0f1115">
 <title>PhoneDrop</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📲</text></svg>">
+<script>if (/\bElectron\//.test(navigator.userAgent)) document.documentElement.classList.add('app');</script>
 <style>
   :root {
     --bg: #f4f5f7; --card: #ffffff; --text: #16181d; --muted: #6b7280; --line: #e5e7eb;
     --accent: #2563eb; --accent-ink: #ffffff; --accent-soft: #e8efff; --danger: #dc2626;
-    --ok: #16a34a; --bubble: #f1f3f6; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+    --ok: #16a34a; --bubble: #f1f3f6; --hover: rgba(0,0,0,.05); --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+    --scroll: rgba(0,0,0,.22);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0f1115; --card: #181b21; --text: #e9ebef; --muted: #9aa1ad; --line: #2a2e36;
+      --bg: #0f1115; --card: #171a20; --text: #e9ebef; --muted: #9aa1ad; --line: #262a32;
       --accent: #4f8cff; --accent-ink: #0b1020; --accent-soft: #1b2640; --danger: #f87171;
-      --ok: #4ade80; --bubble: #22262e; --shadow: none;
+      --ok: #4ade80; --bubble: #20242c; --hover: rgba(255,255,255,.06); --shadow: none;
+      --scroll: rgba(255,255,255,.16);
     }
   }
   * { box-sizing: border-box; }
+  html { color-scheme: light dark; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
+
+  /* Thin, theme-matched scrollbars instead of the default white Windows ones */
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 99px; border: 4px solid transparent; background-clip: padding-box; min-height: 40px; }
+  ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+
   .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; }
-  header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-  header h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
-  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-left: auto; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: -.01em; font-weight: 650; }
+  .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
+  .logo svg { width: 15px; height: 15px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-left: auto; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .dot.live { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
-  .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
-  @media (min-width: 820px) { .grid.host { grid-template-columns: 300px 1fr; } }
+
+  .grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  @media (min-width: 820px) { .grid.host { grid-template-columns: 280px 1fr; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; box-shadow: var(--shadow); }
-  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
-  .qr { background: #fff; border-radius: 10px; padding: 10px; display: grid; place-items: center; aspect-ratio: 1; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+
+  .pair { display: flex; flex-direction: column; }
+  .qr { background: #fff; border-radius: 10px; padding: 8px; display: grid; place-items: center; aspect-ratio: 1; flex: none; width: 100%; max-width: 260px; margin: 0 auto; }
   .qr svg { width: 100%; height: auto; }
-  .link { font: 12px/1.4 ui-monospace, Consolas, monospace; word-break: break-all; color: var(--muted); margin: 10px 0 0; }
-  .hint { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .link { font: 11.5px/1.4 ui-monospace, Consolas, monospace; word-break: break-all; color: var(--muted); margin: 10px 0 0; }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+  .folder { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .folder .path { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; margin: 0 0 10px; }
+  .folder .path b { display: block; color: var(--text); font-weight: 600; font-size: 12px; margin-bottom: 2px; }
   select.ip { width: 100%; margin-top: 10px; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+
   textarea {
-    width: 100%; min-height: 92px; resize: vertical; padding: 12px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit;
+    width: 100%; min-height: 76px; resize: vertical; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; display: block;
   }
   textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .spacer { flex: 1; }
   button, .btn {
     appearance: none; border: 1px solid var(--line); background: var(--card); color: var(--text);
-    padding: 9px 14px; border-radius: 10px; font: inherit; font-weight: 500; cursor: pointer;
-    text-decoration: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px;
+    padding: 8px 14px; border-radius: 9px; font: inherit; font-weight: 500; cursor: pointer;
+    text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
+    transition: background .12s, border-color .12s;
   }
   button:hover, .btn:hover { border-color: var(--muted); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { filter: brightness(1.08); }
   button:disabled { opacity: .5; cursor: default; }
-  button.small, .btn.small { padding: 5px 10px; min-height: 32px; font-size: 13px; }
+  button.small, .btn.small { padding: 4px 10px; min-height: 30px; font-size: 12.5px; }
+  button.ghost, .btn.ghost { border-color: transparent; background: transparent; }
+  button.ghost:hover, .btn.ghost:hover { background: var(--hover); border-color: transparent; }
   button.danger { color: var(--danger); }
+  .kbd { font-size: 11.5px; color: var(--muted); }
+
   .drop {
-    margin-top: 14px; border: 2px dashed var(--line); border-radius: 12px; padding: 22px 16px;
-    text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+    margin-top: 12px; border: 1.5px dashed var(--line); border-radius: 12px; padding: 14px 16px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap; cursor: pointer; transition: border-color .15s, background .15s;
   }
   .drop.over, .drop:hover { border-color: var(--accent); background: var(--accent-soft); }
-  .drop strong { display: block; font-size: 16px; margin-bottom: 4px; }
-  .drop span { color: var(--muted); font-size: 13px; }
-  .drop .pick { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
-  .queue { margin-top: 12px; display: grid; gap: 8px; }
-  .q { font-size: 13px; }
+  .drop .txt { flex: 1 1 220px; }
+  .drop strong { display: block; font-size: 14px; }
+  .drop span { color: var(--muted); font-size: 12.5px; }
+  .drop .pick { display: flex; gap: 8px; flex-wrap: wrap; }
+  .queue { margin-top: 10px; display: grid; gap: 8px; }
+  .queue:empty { display: none; }
+  .q { font-size: 12.5px; }
   .q .top { display: flex; gap: 8px; justify-content: space-between; }
   .q .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .bar { height: 5px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 4px; }
   .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
   .q.done .bar i { background: var(--ok); }
   .q.err .bar i { background: var(--danger); }
-  .tabs { display: flex; gap: 4px; margin: 0 0 12px; }
-  .tabs button { min-height: 32px; padding: 5px 12px; font-size: 13px; border-radius: 99px; }
-  .tabs button.on { background: var(--text); color: var(--card); border-color: var(--text); }
-  .feed { display: grid; gap: 10px; }
-  .item { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; align-items: flex-start; }
-  .item .body { flex: 1; min-width: 0; }
-  .item .meta { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-  .item .text { white-space: pre-wrap; word-break: break-word; background: var(--bubble); padding: 10px 12px; border-radius: 10px; }
+
+  .feedHead { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .feedHead h2 { margin: 0; }
+  .count { font-size: 12px; color: var(--muted); }
+  .tabs { display: flex; gap: 2px; margin-left: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 99px; padding: 2px; }
+  .tabs button { min-height: 26px; padding: 2px 12px; font-size: 12.5px; border-radius: 99px; border: 0; background: transparent; color: var(--muted); }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.on { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+  .feed { display: grid; gap: 2px; align-content: start; }
+  .item { display: flex; gap: 12px; padding: 8px; border-radius: 10px; align-items: center; flex-wrap: wrap; }
+  .item:hover { background: var(--hover); }
+  .item .body { flex: 1 1 180px; min-width: 0; }
+  .item .meta { font-size: 12px; color: var(--muted); }
+  .item .text { white-space: pre-wrap; word-break: break-word; background: var(--bubble); padding: 8px 12px; border-radius: 10px; margin-top: 4px; }
   .item .text a { color: var(--accent); }
-  .item .fname { font-weight: 600; word-break: break-all; }
-  .item .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-  .thumb { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--bubble); flex: none; display: grid; place-items: center; font-size: 26px; }
+  .item .fname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .actions { display: flex; gap: 2px; flex-wrap: wrap; margin-left: auto; }
+  .item.msg { align-items: flex-start; }
+  .thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--bubble); flex: none; display: grid; place-items: center; font-size: 20px; }
   img.thumb { cursor: zoom-in; }
-  .empty { text-align: center; color: var(--muted); padding: 32px 8px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 8px; }
+
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0;
-    background: var(--text); color: var(--card); padding: 10px 16px; border-radius: 10px; font-size: 14px;
+    background: var(--text); color: var(--card); padding: 9px 16px; border-radius: 10px; font-size: 13px;
     transition: .2s; pointer-events: none; z-index: 10;
   }
   .toast.show { opacity: 1; transform: translateX(-50%); }
@@ -97,50 +135,81 @@
   .viewer.show { display: grid; }
   .viewer img { max-width: 100%; max-height: 100%; border-radius: 8px; }
   [hidden] { display: none !important; }
-  #saveDir { overflow-wrap: anywhere; }
+
+  /* ---------- Desktop app (Electron): the header is the title bar and the page fits the window ---------- */
+  html.app, html.app body { height: 100%; overflow: hidden; }
+  html.app .wrap { max-width: none; height: 100%; padding: 0; display: flex; flex-direction: column; }
+  html.app header {
+    height: env(titlebar-area-height, 40px); flex: none; margin: 0; padding: 0 16px;
+    padding-right: calc(100vw - env(titlebar-area-width, calc(100vw - 140px)) + 12px);
+    -webkit-app-region: drag; app-region: drag; user-select: none;
+  }
+  html.app header h1 { font-size: 13.5px; font-weight: 600; }
+  html.app .logo { width: 20px; height: 20px; border-radius: 6px; }
+  html.app .logo svg { width: 12px; height: 12px; }
+  html.app main { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 16px; }
+  html.app main > .grid { max-width: 1280px; margin: 0 auto; }
+  @media (min-width: 820px) {
+    html.app main { overflow: hidden; }
+    html.app main > .grid { height: 100%; }
+    html.app .pair { overflow: auto; }
+    html.app .folder { margin-top: auto; }
+    html.app .col { min-height: 0; }
+    html.app .received { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-right: 6px; }
+    html.app .received .feedHead { padding-right: 10px; }
+    html.app .feed { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>📲 PhoneDrop</h1>
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7m-3-3 3 3 3-3"/></svg></span>
+    <h1>PhoneDrop</h1>
     <span class="status"><span class="dot" id="dot"></span><span id="statusText">Connecting…</span></span>
   </header>
 
+  <main>
   <div class="grid" id="grid">
     <!-- Only shown on the PC itself -->
-    <section class="card" id="pairCard" hidden>
+    <section class="card pair" id="pairCard" hidden>
       <h2>Connect your phone</h2>
       <div class="qr" id="qr"></div>
       <select class="ip" id="ipSelect" hidden></select>
       <p class="link" id="pairLink"></p>
       <p class="hint">Phone and PC must be on the same Wi-Fi. Scan once — your phone stays paired.</p>
-      <div class="row" style="margin-top:12px">
-        <button class="small" id="openFolder">📂 Open folder</button>
-        <button class="small" id="chooseFolder" hidden>Change folder…</button>
+      <div class="row" style="margin-top:10px">
         <button class="small" id="copyLink">Copy link</button>
       </div>
-      <p class="hint" id="saveDir"></p>
+      <div class="folder">
+        <p class="path"><b>Saving to</b><span id="saveDir"></span></p>
+        <div class="row">
+          <button class="small" id="openFolder">Open folder</button>
+          <button class="small ghost" id="chooseFolder" hidden>Change…</button>
+        </div>
+      </div>
     </section>
 
-    <div class="grid">
+    <div class="col">
       <section class="card">
         <h2 id="sendTitle">Send</h2>
         <form id="msgForm">
           <textarea id="msg" placeholder="Type or paste a message, link, code…"></textarea>
           <div class="row" style="margin-top:8px">
-            <span class="hint" style="margin:0" id="msgHint"></span>
+            <span class="kbd" id="msgHint"></span>
             <span class="spacer"></span>
             <button class="primary" id="sendBtn" type="submit">Send message</button>
           </div>
         </form>
 
         <div class="drop" id="drop">
-          <strong>Send photos &amp; files</strong>
-          <span id="dropHint">Photos, videos, zips, PDFs — any file, any size</span>
+          <div class="txt">
+            <strong>Send photos &amp; files</strong>
+            <span id="dropHint">Photos, videos, zips, PDFs — any file, any size</span>
+          </div>
           <div class="pick">
-            <button type="button" class="primary" id="pickMedia">🖼️ Photos &amp; videos</button>
-            <button type="button" id="pickFiles">📄 Files</button>
+            <button type="button" class="primary" id="pickMedia">Photos &amp; videos</button>
+            <button type="button" id="pickFiles">Files</button>
           </div>
         </div>
         <input type="file" id="mediaInput" accept="image/*,video/*" multiple hidden>
@@ -148,20 +217,21 @@
         <div class="queue" id="queue"></div>
       </section>
 
-      <section class="card">
-        <div class="row" style="margin-bottom:4px">
-          <h2 style="margin:0">Received</h2>
-          <span class="spacer"></span>
-          <div class="tabs" id="tabs" style="margin:0">
+      <section class="card received">
+        <div class="feedHead">
+          <h2>Received</h2>
+          <span class="count" id="count"></span>
+          <div class="tabs" id="tabs">
             <button class="on" data-f="all">All</button>
             <button data-f="message">Messages</button>
             <button data-f="file">Files</button>
           </div>
         </div>
-        <div class="feed" id="feed" style="margin-top:12px"></div>
+        <div class="feed" id="feed"></div>
       </section>
     </div>
   </div>
+  </main>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -215,7 +285,9 @@ async function init() {
   if (info.isHost) {
     $('#pairCard').hidden = false;
     $('#grid').classList.add('host');
-    $('#saveDir').textContent = 'Saving to ' + info.saveDir;
+    $('#saveDir').textContent = info.saveDir;
+    $('#msgHint').textContent = 'Ctrl+Enter to send';
+    $('#dropHint').textContent = 'Drop files here or paste a screenshot — any file, any size';
     $('#chooseFolder').hidden = !info.canChooseFolder;
     const urls = info.urls || [];
     if (urls.length > 1) {
@@ -255,17 +327,19 @@ async function refresh() {
 function render() {
   const list = items.filter(i => filter === 'all' || i.type === filter);
   const feed = $('#feed');
+  $('#count').textContent = items.length ? String(items.length) : '';
   if (!list.length) { feed.innerHTML = '<div class="empty">Nothing here yet. Send something from your phone!</div>'; return; }
   feed.innerHTML = list.map(i => {
     if (i.type === 'message') return `
-      <div class="item">
+      <div class="item msg">
+        <div class="thumb">✉️</div>
         <div class="body">
-          <div class="meta">✉️ ${esc(i.from || '')} · ${fmtTime(i.time)}</div>
+          <div class="meta">${esc(i.from || '')} · ${fmtTime(i.time)}</div>
           <div class="text">${linkify(i.text)}</div>
-          <div class="actions">
-            <button class="small" data-copy="${esc(i.id)}">Copy</button>
-            <button class="small danger" data-delmsg="${esc(i.id)}">Delete</button>
-          </div>
+        </div>
+        <div class="actions">
+          <button class="small ghost" data-copy="${esc(i.id)}">Copy</button>
+          <button class="small ghost danger" data-delmsg="${esc(i.id)}">Delete</button>
         </div>
       </div>`;
     const href = '/files/' + encodeURIComponent(i.name);
@@ -276,13 +350,13 @@ function render() {
       <div class="item">
         ${thumb}
         <div class="body">
-          <div class="fname">${esc(i.name)}</div>
+          <div class="fname" title="${esc(i.name)}">${esc(i.name)}</div>
           <div class="meta">${fmtSize(i.size)} · ${fmtTime(i.time)}</div>
-          <div class="actions">
-            <a class="btn small" href="${href}" target="_blank" rel="noopener">Open</a>
-            <a class="btn small" href="${href}?dl=1" download>Download</a>
-            <button class="small danger" data-delfile="${esc(i.name)}">Delete</button>
-          </div>
+        </div>
+        <div class="actions">
+          <a class="btn small ghost" href="${href}" target="_blank" rel="noopener">Open</a>
+          <a class="btn small ghost" href="${href}?dl=1" download>Download</a>
+          <button class="small ghost danger" data-delfile="${esc(i.name)}">Delete</button>
         </div>
       </div>`;
   }).join('');

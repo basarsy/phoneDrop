@@ -16,6 +16,8 @@ let server = null; // result of start(): { port, saveDir, events, close }
 let quitting = false;
 let restarting = false;
 let trayHintShown = false;
+let updateReady = null;    // version of a downloaded update waiting to be installed
+let manualCheck = false;   // the user picked "Check for updates" and wants to hear the result
 
 // ---------- settings (userData/config.json) ----------
 
@@ -92,24 +94,80 @@ async function chooseFolder() {
   buildTrayMenu();
 }
 
+// ---------- updates (GitHub Releases via electron-updater) ----------
+
+const UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000; // PhoneDrop lives in the tray for days, so check periodically
+
+function setupUpdates() {
+  if (!app.isPackaged) return; // dev runs have no installer to update
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true; // if the user never restarts, it installs on the next quit
+
+  autoUpdater.on('update-available', info => {
+    if (manualCheck) notify('Downloading PhoneDrop update', `Version ${info.version} is downloading in the background.`, showWindow, true);
+  });
+  autoUpdater.on('update-not-available', () => {
+    if (manualCheck) notify('PhoneDrop is up to date', `You have the latest version (${app.getVersion()}).`, showWindow, true);
+    manualCheck = false;
+  });
+  autoUpdater.on('update-downloaded', info => {
+    manualCheck = false;
+    updateReady = info.version;
+    buildTrayMenu();
+    notify('PhoneDrop update ready', `Version ${info.version} is ready. Click to restart and update now.`, installUpdate, true);
+  });
+  autoUpdater.on('error', err => {
+    console.error('Update check failed:', err);
+    if (manualCheck) notify('Could not check for updates', 'Check your internet connection and try again.', showWindow, true);
+    manualCheck = false;
+  });
+
+  const check = () => autoUpdater.checkForUpdates().catch(() => {}); // failures are reported via 'error'
+  setTimeout(check, 15 * 1000);
+  setInterval(() => { if (!updateReady) check(); }, UPDATE_CHECK_INTERVAL);
+  setupUpdates.check = check;
+}
+
+function checkForUpdatesNow() {
+  if (!setupUpdates.check) return;
+  manualCheck = true;
+  setupUpdates.check();
+}
+
+function installUpdate() {
+  if (!updateReady) return;
+  quitting = true;
+  // Silent install into the existing folder, then relaunch PhoneDrop.
+  require('electron-updater').autoUpdater.quitAndInstall(true, true);
+}
+
 // ---------- UI ----------
 
-function notify(title, body, onClick) {
-  if (!Notification.isSupported() || (win && win.isVisible() && win.isFocused())) return;
+function notify(title, body, onClick, always = false) {
+  if (!Notification.isSupported() || (!always && win && win.isVisible() && win.isFocused())) return;
   const n = new Notification({ title, body, icon: path.join(__dirname, 'icon.png') });
   n.on('click', onClick);
   n.show();
 }
 
+// The page draws its own header in the title bar area; Windows keeps the min/max/close buttons, tinted to match.
+const titleBarColors = () => nativeTheme.shouldUseDarkColors
+  ? { bg: '#0f1115', symbol: '#e9ebef' }
+  : { bg: '#f4f5f7', symbol: '#16181d' };
+
 function createWindow() {
+  const colors = titleBarColors();
   win = new BrowserWindow({
     width: 1100,
     height: 760,
-    minWidth: 420,
-    minHeight: 500,
+    minWidth: 480,
+    minHeight: 560,
     title: 'PhoneDrop',
     icon: path.join(__dirname, 'icon.png'),
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1115' : '#f4f5f7',
+    backgroundColor: colors.bg,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: colors.bg, symbolColor: colors.symbol, height: 40 },
     show: false,
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
@@ -135,6 +193,13 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(origin + '/')) { e.preventDefault(); shell.openExternal(url); }
+  });
+
+  nativeTheme.on('updated', () => {
+    if (!win || win.isDestroyed()) return;
+    const { bg, symbol } = titleBarColors();
+    win.setBackgroundColor(bg);
+    win.setTitleBarOverlay({ color: bg, symbolColor: symbol, height: 40 });
   });
 
   win.once('ready-to-show', () => { if (!startHidden) win.show(); });
@@ -170,7 +235,11 @@ function buildTrayMenu() {
     { label: 'Change folder…', click: () => chooseFolder() },
     { type: 'separator' },
   ];
+  if (updateReady) {
+    items.unshift({ label: `Restart to update (v${updateReady})`, click: installUpdate }, { type: 'separator' });
+  }
   if (app.isPackaged) {
+    items.push({ label: 'Check for updates', enabled: !updateReady, click: checkForUpdatesNow });
     items.push({
       label: 'Start with Windows',
       type: 'checkbox',
@@ -208,6 +277,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     createWindow();
     createTray();
+    setupUpdates();
   });
 
   app.on('before-quit', () => { quitting = true; });

@@ -25,6 +25,11 @@ PhoneDrop opens in its own window with a QR code. Scan it with your phone camera
 - Files are saved to `%USERPROFILE%\Downloads\PhoneDrop` by default. Change it with **Change folder…** in the app.
 - Clicking **Open** on a received file opens it in its default app.
 - Works both ways: anything sent from the PC appears in the phone's feed too.
+- **Updates itself** (version 1.2.0 and later): PhoneDrop checks GitHub Releases at startup and every few hours,
+  downloads new versions in the background and offers **Restart to update** in a notification and the tray menu.
+  If you skip it, the update installs the next time you quit. Use **Check for updates** in the tray menu to check
+  now. Versions before 1.2.0 can't update themselves: run the new installer once. It upgrades in place, and your
+  paired phones and save folder are kept.
 
 ## Run from source
 
@@ -41,6 +46,18 @@ npm run build         # -> release/PhoneDrop-Setup-<version>.exe (Electron app +
 npm run build:sea     # -> dist/PhoneDrop.exe (lightweight server-only exe: a console window plus a browser tab)
 npm run icon          # regenerate the app icons in build/ and electron/
 ```
+
+### Releasing an update
+
+1. Bump `version` in `package.json` (installed apps only update to a higher version).
+2. Set a GitHub token with `repo` access and publish:
+   ```
+   set GH_TOKEN=<token>      # PowerShell: $env:GH_TOKEN = "<token>"
+   npm run release
+   ```
+   This builds the installer and uploads `PhoneDrop-Setup-<version>.exe`, its `.blockmap` and `latest.yml` to a
+   GitHub Release for `v<version>`. Installed apps read `latest.yml` to find the update, so all three must stay on
+   the release.
 
 When running the server without the app, it uses these environment variables: `PORT` (default `8765`),
 `PHONEDROP_DIR` (save folder) and `NO_OPEN=1` (don't open a browser tab).
