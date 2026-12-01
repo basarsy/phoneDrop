@@ -1,7 +1,7 @@
 {
   "name": "phone-drop",
   "productName": "PhoneDrop",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Send messages, photos and files from your phone to your PC over Wi-Fi.",
   "author": "basarsy <basarsoyturk03@gmail.com>",
   "main": "electron/main.js",
